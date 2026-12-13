@@ -338,6 +338,9 @@
         </div>
         <div class="px-3.5 pb-2 flex items-center gap-2 overflow-x-auto">
           <button type="button" data-filter="all" class="wa-filter-chip px-3.5 py-1.5 rounded-full text-xs font-medium shrink-0">All</button>
+          <button type="button" data-filter="unread" class="wa-filter-chip px-3.5 py-1.5 rounded-full text-xs font-medium shrink-0">Unread</button>
+          <button type="button" data-filter="starred" class="wa-filter-chip px-3.5 py-1.5 rounded-full text-xs font-medium shrink-0">★ Starred</button>
+          <button type="button" data-filter="archived" class="wa-filter-chip px-3.5 py-1.5 rounded-full text-xs font-medium shrink-0">Archived</button>
           <button type="button" data-filter="love" class="wa-filter-chip px-3.5 py-1.5 rounded-full text-xs font-medium shrink-0">Love</button>
           <button type="button" data-filter="pinned" class="wa-filter-chip px-3.5 py-1.5 rounded-full text-xs font-medium shrink-0">Favorites</button>
         </div>
@@ -627,7 +630,19 @@
       </div>
 
       <!-- Pinned Bar -->
-      <div id="chat-pinned-bar" class="hidden shrink-0 px-3.5 py-2 border-b flex items-center gap-2 text-xs" style="background: var(--wa-header); border-color: var(--wa-border);">
+            <!-- Multi-Message Select Bar -->
+      <div id="multi-select-bar" class="hidden shrink-0 px-3 py-2 flex items-center justify-between gap-2 border-b" style="background: var(--wa-header); border-color: var(--wa-border);">
+        <div class="flex items-center gap-2">
+          <button type="button" id="ms-cancel-btn" class="w-8 h-8 rounded-full flex items-center justify-center" style="color: var(--wa-ink);"><i data-lucide="x" class="w-4 h-4"></i></button>
+          <span id="ms-count" class="text-xs font-bold tabular-nums" style="color: var(--wa-ink);">0 selected</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="ms-star-btn" class="px-2.5 h-8 rounded-full text-xs font-semibold" style="background: var(--wa-elevated); color: #FBBF24;">★ Star</button>
+          <button type="button" id="ms-copy-btn" class="px-2.5 h-8 rounded-full text-xs font-semibold" style="background: var(--wa-elevated); color: var(--wa-ink);">Copy</button>
+          <button type="button" id="ms-del-btn" class="px-2.5 h-8 rounded-full text-xs font-semibold" style="background: var(--wa-danger-soft); color: var(--wa-danger);">Delete</button>
+        </div>
+      </div>
+<div id="chat-pinned-bar" class="hidden shrink-0 px-3.5 py-2 border-b flex items-center gap-2 text-xs" style="background: var(--wa-header); border-color: var(--wa-border);">
         <i data-lucide="pin" class="w-3.5 h-3.5 shrink-0" style="color: var(--wa-green);"></i>
         <span id="chat-pinned-text" class="truncate flex-1" style="color: var(--wa-secondary);"></span>
       </div>
@@ -664,7 +679,7 @@
             <span class="w-10 h-10 rounded-full flex items-center justify-center text-white" style="background: #BF59CF;"><i data-lucide="image" class="w-4 h-4"></i></span>
             <span class="text-[10px]" style="color: var(--wa-secondary);">1× Photo</span>
           </label>
-          <input id="pick-photo" type="file" accept="image/*" class="hidden" />
+          <input id="pick-photo" type="file" accept="image/*" multiple class="hidden" />
 
           <label for="pick-video" class="flex flex-col items-center gap-1 cursor-pointer">
             <span class="w-10 h-10 rounded-full flex items-center justify-center text-white" style="background: #5157AE;"><i data-lucide="film" class="w-4 h-4"></i></span>
@@ -1042,7 +1057,7 @@
 
     <!-- Chat Info Sheet -->
     <div id="chat-info-backdrop" class="hidden absolute inset-0 z-30 bg-black/55"></div>
-    <div id="chat-info-sheet" class="sheet absolute inset-x-0 bottom-0 z-40 rounded-t-[28px] p-5 translate-y-full border-t space-y-2.5 text-xs" style="background: var(--wa-header); border-color: var(--wa-border);">
+    <div id="chat-info-sheet" class="sheet absolute inset-x-0 bottom-0 z-40 rounded-t-[28px] p-5 translate-y-full border-t space-y-2.5 text-xs max-h-[82dvh] overflow-y-auto" style="background: var(--wa-header); border-color: var(--wa-border);">
       <div class="flex flex-col items-center">
         <div class="w-10 h-1 rounded-full mb-3" style="background: var(--wa-border);"></div>
         <div class="w-full flex items-center justify-between">
@@ -1056,6 +1071,20 @@
           <span style="color: var(--wa-secondary);">Disappearing messages</span>
           <select id="info-ttl-select" class="px-2.5 py-1 rounded-lg border text-xs" style="background: var(--wa-header); border-color: var(--wa-border); color: var(--wa-ink);"><option value="1">24 hours</option><option value="7">7 days</option></select>
         </div>
+      </div>
+            <!-- Smart Chat Media Hub -->
+      <div class="p-3 rounded-2xl space-y-2" style="background: var(--wa-elevated);">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold" style="color: var(--wa-ink);">Media, Links & Pinned</span>
+          <button type="button" id="info-archive-btn" class="px-2.5 py-1 rounded-full text-[11px] font-semibold" style="background: var(--wa-header); color: var(--wa-secondary);">Archive Chat</button>
+        </div>
+        <div class="grid grid-cols-4 gap-1 p-1 rounded-xl" style="background: var(--wa-header);">
+          <button type="button" data-mhub="photos" class="mhub-tab-btn py-1.5 rounded-lg text-[11px] font-semibold">Photos</button>
+          <button type="button" data-mhub="links" class="mhub-tab-btn py-1.5 rounded-lg text-[11px] font-semibold">Links</button>
+          <button type="button" data-mhub="voice" class="mhub-tab-btn py-1.5 rounded-lg text-[11px] font-semibold">Voice</button>
+          <button type="button" data-mhub="pinned" class="mhub-tab-btn py-1.5 rounded-lg text-[11px] font-semibold">Pinned</button>
+        </div>
+        <div id="mhub-content" class="max-h-44 overflow-y-auto space-y-1.5 pt-1"></div>
       </div>
       <button type="button" id="info-wallpaper-btn" class="w-full h-10 rounded-full border font-medium" style="border-color: var(--wa-border); color: var(--wa-ink);">Change Chat Wallpaper</button>
       <button type="button" id="info-fav-btn" class="w-full h-10 rounded-full border font-medium" style="border-color: var(--wa-border); color: var(--wa-ink);">Toggle Favorite</button>
@@ -1073,9 +1102,24 @@
           <button type="button" id="msg-reply-btn" class="h-10 rounded-xl flex items-center justify-center gap-1.5 text-xs font-semibold" style="background: var(--wa-elevated); color: var(--wa-ink);"><i data-lucide="reply" class="w-3.5 h-3.5"></i> Reply</button>
           <button type="button" id="msg-edit-btn" class="h-10 rounded-xl flex items-center justify-center gap-1.5 text-xs font-semibold" style="background: var(--wa-elevated); color: var(--wa-ink);"><i data-lucide="pencil" class="w-3.5 h-3.5"></i> Edit</button>
           <button type="button" id="msg-pin-btn" class="h-10 rounded-xl flex items-center justify-center gap-1.5 text-xs font-semibold" style="background: var(--wa-elevated); color: var(--wa-ink);"><i data-lucide="pin" class="w-3.5 h-3.5"></i> Pin</button>
+          <button type="button" id="msg-star-btn" class="h-10 rounded-xl flex items-center justify-center gap-1.5 text-xs font-semibold" style="background: var(--wa-elevated); color: #FBBF24;">★ Star</button>
+          <button type="button" id="msg-select-btn" class="h-10 rounded-xl flex items-center justify-center gap-1.5 text-xs font-semibold" style="background: var(--wa-elevated); color: var(--wa-green);">☑ Select</button>
         </div>
         <button type="button" id="msg-delete-both-btn" class="w-full h-10 rounded-xl flex items-center justify-center gap-2 text-xs font-semibold" style="background: var(--wa-danger-soft); color: var(--wa-danger);"><i data-lucide="trash-2" class="w-4 h-4"></i> Delete for everyone</button>
         <button type="button" id="msg-menu-cancel-btn" class="w-full h-9 rounded-xl text-xs font-medium" style="color: var(--wa-secondary);">Cancel</button>
+      </div>
+    </div>
+
+        <!-- Full-Screen Swipe Photo Album Viewer -->
+    <div id="album-viewer-modal" class="hidden absolute inset-0 z-50 flex flex-col bg-black/95 text-white">
+      <div class="shrink-0 px-4 py-3 flex items-center justify-between border-b border-white/10">
+        <span id="album-counter" class="text-xs font-bold tabular-nums">1 / 1</span>
+        <button type="button" id="album-close-btn" class="w-9 h-9 rounded-full flex items-center justify-center bg-white/10"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="album-stage" class="flex-1 relative flex items-center justify-center overflow-hidden p-3">
+        <img id="album-img" src="" alt="Photo" class="max-w-full max-h-full rounded-xl object-contain select-none" />
+        <button type="button" id="album-prev-btn" class="absolute left-3 w-10 h-10 rounded-full bg-black/60 text-white text-xl font-bold flex items-center justify-center">‹</button>
+        <button type="button" id="album-next-btn" class="absolute right-3 w-10 h-10 rounded-full bg-black/60 text-white text-xl font-bold flex items-center justify-center">›</button>
       </div>
     </div>
 
@@ -1925,12 +1969,30 @@
             c.setAttribute('style', on ? 'background: var(--wa-green-soft); color: var(--wa-green);' : 'background: var(--wa-elevated); color: var(--wa-secondary);');
           });
           const q = hubSearch.trim().toLowerCase();
+          const listEl = document.getElementById('friends-list');
+          if (chatFilter === 'starred') {
+            const starredItems = [];
+            state.friends.forEach(f => {
+              (f.envelopes || []).forEach(env => {
+                if (env && !env.deleted && env.starred && env.expiresAt > Date.now()) {
+                  const pl = decryptedCache[env.id] || { text: 'Starred message' };
+                  starredItems.push({ f, env, text: pl.text || pl.type || 'Starred item' });
+                }
+              });
+            });
+            listEl.innerHTML = !starredItems.length
+              ? `<p class="text-xs text-center py-12" style="color: var(--wa-secondary);">No starred messages yet · Long-press any message to ★ Star</p>`
+              : starredItems.map(it => `<button type="button" data-open-friend="${it.f.id}" class="w-full px-4 py-3 flex items-start gap-3 text-left" style="background: transparent;"><div class="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0" style="background:${it.f.color || '#00A884'};">★</div><div class="min-w-0 flex-1"><div class="flex items-center justify-between"><span class="text-xs font-bold truncate" style="color:var(--wa-ink);">${escapeHtml(it.f.name)}</span><span class="text-[10px]" style="color:var(--wa-secondary);">${formatTime(it.env.ts)}</span></div><p class="text-xs truncate mt-0.5" style="color:var(--wa-secondary);">${escapeHtml(it.text)}</p></div></button>`).join('');
+            return;
+          }
           const list = state.friends.filter(f => {
+            if (chatFilter === 'archived') { if (!f.archived) return false; }
+            else { if (f.archived) return false; }
+            if (chatFilter === 'unread' && !(f.unread > 0)) return false;
             if (chatFilter === 'love' && !f.isLove) return false;
             if (chatFilter === 'pinned' && !f.fav) return false;
             return !q || f.name.toLowerCase().includes(q) || (f.code || '').includes(q);
           });
-          const listEl = document.getElementById('friends-list');
           listEl.innerHTML = !list.length ? `<p class="text-xs text-center py-12" style="color: var(--wa-secondary);">Tap the green + button to add a friend with their 6-digit code.</p>` : list.map(f => {
             const color = AVATAR_COLORS[(f.colorIdx || 0) % AVATAR_COLORS.length];
             const lastEnv = f.envelopes[f.envelopes.length - 1], lastP = lastEnv ? decryptedCache[lastEnv.id] : null;
@@ -2180,12 +2242,20 @@
               const voted = (o.votes || []).includes(activeRole), pct = total ? Math.round(((o.votes || []).length / total) * 100) : 0;
               return `<button type="button" data-poll-msg="${env.id}" data-poll-opt="${o.id}" class="w-full text-left relative overflow-hidden px-3 py-2 rounded-lg border text-xs" style="border-color: ${voted ? 'var(--wa-green)' : 'rgba(255,255,255,0.16)'}; background: rgba(0,0,0,0.12);"><div class="absolute inset-y-0 left-0" style="width:${pct}%; background: var(--wa-green-soft);"></div><div class="relative flex items-center justify-between gap-2"><span>${escapeHtml(o.label)}</span><span class="text-[10px] font-semibold tabular-nums">${(o.votes || []).length}</span></div></button>`;
             }).join('')}</div></div>`;
+          } else if (plain.type === 'album' && Array.isArray(plain.items) && plain.items.length) {
+            const imgs = plain.items;
+            const show = imgs.slice(0, 4);
+            const extra = imgs.length - 4;
+            bodyHtml = `<div class="space-y-1.5 min-w-[210px]"><div class="grid grid-cols-2 gap-1 rounded-xl overflow-hidden">${show.map((src, idx) => `<button type="button" data-album-msg="${env.id}" data-album-idx="${idx}" class="relative aspect-square overflow-hidden bg-black/30 block"><img src="${src}" class="w-full h-full object-cover" />${idx === 3 && extra > 0 ? `<div class="absolute inset-0 bg-black/60 flex items-center justify-center text-white text-base font-bold">+${extra}</div>` : ''}</button>`).join('')}</div>${plain.text ? `<p class="text-xs whitespace-pre-wrap break-words">${escapeHtml(plain.text)}</p>` : ''}</div>`;
           } else {
-            bodyHtml = `<p class="text-[14.5px] whitespace-pre-wrap break-words leading-snug">${escapeHtml(plain.text)}</p>`;
+            bodyHtml = renderSmartTextHtml(plain.text);
           }
 
           const reacts = Object.values(env.reactions || {}).filter(Boolean);
           const reactsHtml = reacts.length ? `<div class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-xs border -mt-2 relative z-10 ${isMine ? 'mr-2' : 'ml-2'}" style="background: var(--wa-header); border-color: var(--wa-border);">${reacts.join('')}</div>` : '';
+          const isSel = multiSelectMode && selectedMsgIds.has(env.id);
+          const starBadge = env.starred ? '<span class="text-[10px]" style="color:#FBBF24;">★</span>' : '';
+          const selBadge = isSel ? '<span class="inline-flex items-center justify-center w-4 h-4 rounded-full text-[10px] font-bold text-white mr-1" style="background:var(--wa-green);">✓</span>' : '';
           const bubbleBg = env.vanish ? (isMine ? '#4C1D95' : '#2E1065') : (isMine ? 'var(--wa-bubble-me)' : 'var(--wa-bubble-her)');
           const bubbleInk = env.vanish ? '#F5F3FF' : (isMine ? 'var(--wa-bubble-me-ink)' : 'var(--wa-bubble-her-ink)');
           const tickIcon = env.status === 'sent' ? 'check' : 'check-check';
@@ -2463,7 +2533,7 @@
       // Sheets & Helpers
       function openAddFriendSheet() { document.getElementById('sheet-my-code').textContent = state.myCode; document.getElementById('new-friend-name').value = ''; document.getElementById('new-friend-code').value = ''; document.getElementById('add-friend-backdrop').classList.remove('hidden'); document.getElementById('add-friend-sheet').classList.remove('translate-y-full'); }
       function closeAddFriendSheet() { document.getElementById('add-friend-backdrop').classList.add('hidden'); document.getElementById('add-friend-sheet').classList.add('translate-y-full'); }
-      function openChatInfoSheet() { const f = getFriend(activeFriendId); if (!f) return; document.getElementById('info-friend-title').textContent = f.name; document.getElementById('info-friend-code').textContent = f.code; document.getElementById('info-ttl-select').value = String(f.ttlDays || 7); document.getElementById('info-role-name').textContent = activeRole === 'me' ? state.myName : f.name; document.getElementById('chat-info-backdrop').classList.remove('hidden'); document.getElementById('chat-info-sheet').classList.remove('translate-y-full'); }
+      function openChatInfoSheet() { const f = getFriend(activeFriendId); if (!f) return; document.getElementById('info-friend-title').textContent = f.name; document.getElementById('info-friend-code').textContent = f.code; document.getElementById('info-ttl-select').value = String(f.ttlDays || 7); document.getElementById('info-role-name').textContent = activeRole === 'me' ? state.myName : f.name; document.getElementById('chat-info-backdrop').classList.remove('hidden'); document.getElementById('chat-info-sheet').classList.remove('translate-y-full'); renderMediaHub(); }
       function closeChatInfoSheet() { document.getElementById('chat-info-backdrop').classList.add('hidden'); document.getElementById('chat-info-sheet').classList.add('translate-y-full'); }
       function openWallpaperSheet() {
         const cur = state.wallpaper || { type: 'preset', id: 'doodle', dim: 20 };
@@ -2821,12 +2891,21 @@
 
       // 1x Protected Photo & Video Pickers
       document.getElementById('pick-photo').addEventListener('change', async (e) => {
-        const file = e.target.files && e.target.files[0]; if (!file) return;
-        const dataUrl = await compressImageFile(file, 720, 0.68);
+        const files = Array.from(e.target.files || []).slice(0, 6); if (!files.length) return;
         document.getElementById('attach-tray').classList.add('hidden');
         const cap = composer.value.trim(); composer.value = ''; updateActionBtnIcon();
-        await sendEncryptedMessage({ type: 'photo', text: cap, viewOnce: true }, dataUrl);
-        showSnackbar('1× Protected Photo sent'); e.target.value = '';
+        if (files.length === 1) {
+          const dataUrl = await compressImageFile(files[0], 720, 0.68);
+          await sendEncryptedMessage({ type: 'photo', text: cap, viewOnce: true }, dataUrl);
+          showSnackbar('1× Protected Photo sent');
+        } else {
+          showSnackbar(`Compressing ${files.length} photos...`);
+          const items = [];
+          for (const fl of files) items.push(await compressImageFile(fl, 640, 0.62));
+          await sendEncryptedMessage({ type: 'album', text: cap, items });
+          showSnackbar(`Photo album (${items.length}) sent`);
+        }
+        e.target.value = '';
       });
       document.getElementById('pick-video').addEventListener('change', (e) => {
         const file = e.target.files && e.target.files[0]; if (!file) return;
@@ -2978,6 +3057,198 @@
       document.getElementById('msg-react-bar').addEventListener('click', (e) => { const b = e.target.closest('[data-pick-react]'), f = getFriend(activeFriendId), env = f && f.envelopes.find(x => x.id === selectedMsgId); if (b && env) { env.reactions = env.reactions || {}; env.reactions[activeRole] = env.reactions[activeRole] === b.dataset.pickReact ? '' : b.dataset.pickReact; saveState(true); renderChatMessages(false); } closeMsgMenu(); });
       document.getElementById('msg-reply-btn').addEventListener('click', () => { const f = getFriend(activeFriendId), env = f && f.envelopes.find(x => x.id === selectedMsgId); if (env) { replyToId = env.id; const p = decryptedCache[env.id]; document.getElementById('reply-to-name').textContent = env.sender === 'me' ? state.myName : f.name; document.getElementById('reply-to-text').textContent = p ? (p.text || p.type) : ''; document.getElementById('reply-strip').classList.remove('hidden'); composer.focus(); } closeMsgMenu(); });
       document.getElementById('msg-edit-btn').addEventListener('click', () => { const f = getFriend(activeFriendId), env = f && f.envelopes.find(x => x.id === selectedMsgId), p = env && decryptedCache[env.id]; if (env && p && p.type === 'text') { editMsgId = env.id; composer.value = p.text || ''; document.getElementById('edit-strip').classList.remove('hidden'); updateActionBtnIcon(); composer.focus(); } closeMsgMenu(); });
+      
+      // === v3.7 Pro Features: Smart Links, Multi-Select, Media Hub, Archive, Album Viewer ===
+      let multiSelectMode = false;
+      const selectedMsgIds = new Set();
+      let activeMediaHubTab = 'photos';
+      let albumViewerItems = [], albumViewerIdx = 0;
+
+      function extractUrls(text) {
+        return (String(text || '').match(/https?:\/\/[^\s<>"']+/gi) || []);
+      }
+      function isYouTubeUrl(u) {
+        return /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)/i.test(u || '');
+      }
+      function renderSmartTextHtml(text) {
+        const raw = String(text || '');
+        const urls = extractUrls(raw);
+        if (!urls.length) return `<p class="text-[14.5px] whitespace-pre-wrap break-words leading-snug">${escapeHtml(raw)}</p>`;
+        const linked = escapeHtml(raw).replace(/(https?:\/\/[^\s<>"']+)/gi, '<a href="$1" target="_blank" rel="noopener noreferrer" class="underline break-all" style="color:#60A5FA;">$1</a>');
+        const firstUrl = urls[0];
+        let host = firstUrl;
+        try { host = new URL(firstUrl).hostname.replace(/^www\./, ''); } catch (_) {}
+        const isYt = isYouTubeUrl(firstUrl);
+        const card = `<div class="mt-2 p-2.5 rounded-xl border space-y-1.5" style="background:rgba(0,0,0,0.22); border-color:rgba(255,255,255,0.12);"><div class="flex items-center justify-between gap-2"><span class="text-[11px] font-bold truncate" style="color:var(--wa-green);">${escapeHtml(host)}</span><a href="${escapeHtml(firstUrl)}" target="_blank" rel="noopener noreferrer" class="text-[10px] font-semibold px-2 py-0.5 rounded-full" style="background:rgba(255,255,255,0.12);">Open ↗</a></div><div class="text-[11px] truncate opacity-80">${escapeHtml(firstUrl)}</div>${isYt ? `<button type="button" data-join-watch="${escapeHtml(firstUrl)}" data-join-mode="url" class="w-full py-1.5 rounded-lg text-[11px] font-bold text-white" style="background:var(--wa-green);">▶ Watch Together on YouTube</button>` : ''}</div>`;
+        return `<p class="text-[14.5px] whitespace-pre-wrap break-words leading-snug">${linked}</p>${card}`;
+      }
+
+      function updateMultiSelectBar() {
+        const bar = document.getElementById('multi-select-bar');
+        if (!bar) return;
+        bar.classList.toggle('hidden', !multiSelectMode);
+        document.getElementById('ms-count').textContent = `${selectedMsgIds.size} selected`;
+      }
+      function exitMultiSelect() {
+        multiSelectMode = false;
+        selectedMsgIds.clear();
+        updateMultiSelectBar();
+        renderChatMessages(false);
+      }
+      function openAlbumViewer(items, startIdx = 0) {
+        if (!items || !items.length) return;
+        albumViewerItems = items;
+        albumViewerIdx = Math.max(0, Math.min(startIdx, items.length - 1));
+        const renderSlide = () => {
+          document.getElementById('album-img').src = albumViewerItems[albumViewerIdx];
+          document.getElementById('album-counter').textContent = `${albumViewerIdx + 1} / ${albumViewerItems.length}`;
+          document.getElementById('album-prev-btn').classList.toggle('hidden', albumViewerItems.length <= 1);
+          document.getElementById('album-next-btn').classList.toggle('hidden', albumViewerItems.length <= 1);
+        };
+        renderSlide();
+        document.getElementById('album-viewer-modal').classList.remove('hidden');
+      }
+      function renderMediaHub() {
+        const f = getFriend(activeFriendId), box = document.getElementById('mhub-content');
+        if (!f || !box) return;
+        document.querySelectorAll('.mhub-tab-btn').forEach(b => {
+          const on = b.dataset.mhub === activeMediaHubTab;
+          b.setAttribute('style', on ? 'background:var(--wa-green); color:#fff;' : 'background:transparent; color:var(--wa-secondary);');
+        });
+        const archBtn = document.getElementById('info-archive-btn');
+        if (archBtn) archBtn.textContent = f.archived ? 'Unarchive Chat' : 'Archive Chat';
+
+        const envs = (f.envelopes || []).filter(e => e && !e.deleted && e.expiresAt > Date.now());
+        if (activeMediaHubTab === 'photos') {
+          const imgs = [];
+          envs.forEach(e => {
+            const p = decryptedCache[e.id]; if (!p) return;
+            if (p.type === 'album' && Array.isArray(p.items)) p.items.forEach(u => imgs.push(u));
+            else if (p.type === 'doodle' && (e.mediaId ? mediaUrlCache[e.mediaId] : p.media)) imgs.push(e.mediaId ? mediaUrlCache[e.mediaId] : p.media);
+            else if (p.type === 'photo' && e.saveStatus === 'approved' && (e.mediaId ? mediaUrlCache[e.mediaId] : p.media)) imgs.push(e.mediaId ? mediaUrlCache[e.mediaId] : p.media);
+          });
+          box.innerHTML = !imgs.length
+            ? `<p class="text-[11px] text-center py-4" style="color:var(--wa-secondary);">No saved photos or albums in this chat</p>`
+            : `<div class="grid grid-cols-3 gap-1.5">${imgs.map((u, i) => `<button type="button" data-mhub-photo="${i}" class="aspect-square rounded-lg overflow-hidden bg-black/30"><img src="${u}" class="w-full h-full object-cover" /></button>`).join('')}</div>`;
+          box._mhubImgs = imgs;
+        } else if (activeMediaHubTab === 'links') {
+          const links = [];
+          envs.forEach(e => {
+            const p = decryptedCache[e.id]; if (!p || !p.text) return;
+            extractUrls(p.text).forEach(u => links.push({ u, ts: e.ts }));
+          });
+          box.innerHTML = !links.length
+            ? `<p class="text-[11px] text-center py-4" style="color:var(--wa-secondary);">No shared links yet</p>`
+            : links.map(l => `<div class="p-2 rounded-xl flex items-center justify-between gap-2" style="background:var(--wa-header);"><a href="${escapeHtml(l.u)}" target="_blank" rel="noopener noreferrer" class="text-[11px] truncate underline" style="color:#60A5FA;">${escapeHtml(l.u)}</a>${isYouTubeUrl(l.u) ? `<button type="button" data-join-watch="${escapeHtml(l.u)}" data-join-mode="url" class="px-2 py-0.5 rounded-full text-[10px] font-bold text-white shrink-0" style="background:var(--wa-green);">Watch</button>` : ''}</div>`).join('');
+        } else if (activeMediaHubTab === 'voice') {
+          const auds = envs.filter(e => decryptedCache[e.id]?.type === 'audio');
+          box.innerHTML = !auds.length
+            ? `<p class="text-[11px] text-center py-4" style="color:var(--wa-secondary);">No voice notes yet</p>`
+            : auds.map(e => {
+                const src = e.mediaId ? mediaUrlCache[e.mediaId] : decryptedCache[e.id]?.media;
+                return `<div class="p-2 rounded-xl space-y-1" style="background:var(--wa-header);"><div class="text-[10px]" style="color:var(--wa-secondary);">${formatTime(e.ts)}</div>${src ? `<audio src="${src}" controls class="w-full h-8"></audio>` : '<span class="text-[11px] opacity-60">Audio unavailable</span>'}</div>`;
+              }).join('');
+        } else {
+          const pinned = envs.filter(e => e.pinned || e.starred);
+          box.innerHTML = !pinned.length
+            ? `<p class="text-[11px] text-center py-4" style="color:var(--wa-secondary);">No pinned or starred messages</p>`
+            : pinned.map(e => {
+                const p = decryptedCache[e.id] || {};
+                return `<div class="p-2 rounded-xl" style="background:var(--wa-header);"><div class="text-[10px] font-bold" style="color:${e.starred ? '#FBBF24' : 'var(--wa-green)'};">${e.pinned ? '📌 Pinned ' : ''}${e.starred ? '★ Starred' : ''} · ${formatTime(e.ts)}</div><div class="text-xs mt-0.5 break-words" style="color:var(--wa-ink);">${escapeHtml(p.text || p.type || 'Media')}</div></div>`;
+              }).join('');
+        }
+      }
+
+      // Wire v3.7 listeners
+      document.getElementById('msg-star-btn')?.addEventListener('click', () => {
+        const f = getFriend(activeFriendId), env = f && f.envelopes.find(x => x.id === selectedMsgId);
+        if (env) { env.starred = !env.starred; saveState(true); renderChatMessages(false); showSnackbar(env.starred ? '★ Starred' : 'Unstarred'); }
+        closeMsgMenu();
+      });
+      document.getElementById('msg-select-btn')?.addEventListener('click', () => {
+        multiSelectMode = true;
+        selectedMsgIds.clear();
+        if (selectedMsgId) selectedMsgIds.add(selectedMsgId);
+        closeMsgMenu();
+        updateMultiSelectBar();
+        renderChatMessages(false);
+      });
+      document.getElementById('ms-cancel-btn')?.addEventListener('click', exitMultiSelect);
+      document.getElementById('ms-star-btn')?.addEventListener('click', () => {
+        const f = getFriend(activeFriendId); if (!f) return;
+        f.envelopes.forEach(e => { if (selectedMsgIds.has(e.id)) e.starred = !e.starred; });
+        saveState(true); showSnackbar(`Updated ★ on ${selectedMsgIds.size} message(s)`); exitMultiSelect();
+      });
+      document.getElementById('ms-copy-btn')?.addEventListener('click', () => {
+        const f = getFriend(activeFriendId); if (!f) return;
+        const txt = f.envelopes.filter(e => selectedMsgIds.has(e.id)).map(e => decryptedCache[e.id]?.text || '').filter(Boolean).join('\n');
+        if (txt && navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {});
+        showSnackbar('Copied selected text'); exitMultiSelect();
+      });
+      document.getElementById('ms-del-btn')?.addEventListener('click', () => {
+        const f = getFriend(activeFriendId); if (!f) return;
+        const n = selectedMsgIds.size;
+        f.envelopes = f.envelopes.filter(e => !selectedMsgIds.has(e.id));
+        selectedMsgIds.forEach(id => delete decryptedCache[id]);
+        saveState(true); renderChatHeader(); showSnackbar(`Deleted ${n} message(s)`); exitMultiSelect();
+      });
+
+      document.querySelectorAll('.mhub-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => { activeMediaHubTab = btn.dataset.mhub; renderMediaHub(); });
+      });
+      document.getElementById('info-archive-btn')?.addEventListener('click', () => {
+        const f = getFriend(activeFriendId); if (!f) return;
+        f.archived = !f.archived; saveState(true); renderMediaHub(); renderHub();
+        showSnackbar(f.archived ? 'Chat archived' : 'Chat unarchived');
+      });
+      document.getElementById('mhub-content')?.addEventListener('click', (e) => {
+        const pb = e.target.closest('[data-mhub-photo]');
+        if (pb) {
+          const imgs = document.getElementById('mhub-content')._mhubImgs || [];
+          openAlbumViewer(imgs, parseInt(pb.dataset.mhubPhoto, 10) || 0);
+        }
+      });
+
+      document.getElementById('album-close-btn')?.addEventListener('click', () => document.getElementById('album-viewer-modal').classList.add('hidden'));
+      document.getElementById('album-prev-btn')?.addEventListener('click', () => {
+        if (!albumViewerItems.length) return;
+        albumViewerIdx = (albumViewerIdx - 1 + albumViewerItems.length) % albumViewerItems.length;
+        document.getElementById('album-img').src = albumViewerItems[albumViewerIdx];
+        document.getElementById('album-counter').textContent = `${albumViewerIdx + 1} / ${albumViewerItems.length}`;
+      });
+      document.getElementById('album-next-btn')?.addEventListener('click', () => {
+        if (!albumViewerItems.length) return;
+        albumViewerIdx = (albumViewerIdx + 1) % albumViewerItems.length;
+        document.getElementById('album-img').src = albumViewerItems[albumViewerIdx];
+        document.getElementById('album-counter').textContent = `${albumViewerIdx + 1} / ${albumViewerItems.length}`;
+      });
+      let _albTouchX = 0;
+      document.getElementById('album-stage')?.addEventListener('touchstart', (e) => { _albTouchX = e.touches[0].clientX; }, { passive: true });
+      document.getElementById('album-stage')?.addEventListener('touchend', (e) => {
+        const dx = e.changedTouches[0].clientX - _albTouchX;
+        if (Math.abs(dx) > 45) document.getElementById(dx < 0 ? 'album-next-btn' : 'album-prev-btn')?.click();
+      }, { passive: true });
+
+      // Intercept clicks inside #chat-feed for Album Viewer & Multi-Select toggle
+      document.getElementById('chat-feed')?.addEventListener('click', (e) => {
+        const alb = e.target.closest('[data-album-msg]');
+        if (alb && !multiSelectMode) {
+          const plain = decryptedCache[alb.dataset.albumMsg];
+          if (plain && Array.isArray(plain.items)) openAlbumViewer(plain.items, parseInt(alb.dataset.albumIdx, 10) || 0);
+          return;
+        }
+        if (multiSelectMode) {
+          const row = e.target.closest('[data-msg-id]');
+          if (row) {
+            e.stopPropagation();
+            const id = row.dataset.msgId;
+            if (selectedMsgIds.has(id)) selectedMsgIds.delete(id); else selectedMsgIds.add(id);
+            updateMultiSelectBar();
+            renderChatMessages(false);
+          }
+        }
+      }, true);
+    
       document.getElementById('msg-pin-btn').addEventListener('click', () => { const f = getFriend(activeFriendId), env = f && f.envelopes.find(x => x.id === selectedMsgId); if (env) { env.pinned = !env.pinned; saveState(true); renderChatHeader(); renderChatMessages(false); } closeMsgMenu(); });
       document.getElementById('msg-delete-both-btn').addEventListener('click', async () => { const f = getFriend(activeFriendId); if (f && selectedMsgId) { f.envelopes = f.envelopes.filter(x => x.id !== selectedMsgId); delete decryptedCache[selectedMsgId]; saveState(true); publishToRelay(f, { kind: 'del', id: selectedMsgId }); renderChatHeader(); renderChatMessages(false); showSnackbar('Deleted for everyone'); } closeMsgMenu(); });
       document.getElementById('msg-menu-cancel-btn').addEventListener('click', closeMsgMenu);
