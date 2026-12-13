@@ -492,10 +492,6 @@
             <span id="settings-my-code" class="text-2xl font-bold tracking-widest tabular-nums" style="color: var(--wa-green);"></span>
             <button type="button" id="settings-copy-code-btn" class="px-4 py-1.5 rounded-full text-xs font-semibold text-white" style="background: var(--wa-green);">Copy</button>
           </div>
-          <div class="flex items-center gap-2 pt-1">
-            <input id="settings-custom-code" type="text" inputmode="numeric" maxlength="7" placeholder="Restore old code (e.g. 482-910)" class="flex-1 h-9 px-3 rounded-xl border bg-transparent text-xs" style="border-color: var(--wa-border); color: var(--wa-ink);" />
-            <button type="button" id="settings-set-code-btn" class="px-3.5 h-9 rounded-xl text-xs font-semibold" style="background: var(--wa-elevated); color: var(--wa-green); border: 1px solid var(--wa-border);">Lock Code</button>
-          </div>
         </div>
 
         <div class="p-4 rounded-2xl border space-y-3" style="background: var(--wa-header); border-color: var(--wa-border);">
@@ -2531,31 +2527,60 @@
         state.friends.unshift(f); saveState(true); closeAddFriendSheet(); openFriendChat(f.id); showSnackbar(`${name} added`);
       });
 
-      document.getElementById('settings-set-code-btn')?.addEventListener('click', async () => {
-        const inp = document.getElementById('settings-custom-code');
-        const c = normalizeCode(inp ? inp.value : '');
-        if (!/^\d{3}-\d{3}$/.test(c)) { showSnackbar('Enter 6 digits (e.g. 482-910)'); return; }
-        state.myCode = c;
-        saveState(true);
-        try { await idbPut('perm_my_code', c); } catch (_) {}
-        try { localStorage.setItem('sinner_perm_code', c); } catch (_) {}
-        if (inp) inp.value = '';
-        renderHub();
-        showSnackbar('Friend Code locked: ' + c);
-      });
+      // Lifetime Fixed Friend Code Guardian (Android Hardware ANDROID_ID + 4-Layer Persistence: localStorage, IndexedDB, Cache API, 10yr Cookie)
       (async () => {
+        const VALID = /^\d{3}-\d{3}$/;
+        const readCookie = () => {
+          try {
+            const m = document.cookie.match(/(?:^|;\s*)sinner_lid=(\d{3}-\d{3})/);
+            return m ? m[1] : null;
+          } catch (_) { return null; }
+        };
+        const writeCookie = (c) => {
+          try { document.cookie = 'sinner_lid=' + c + '; max-age=315360000; path=/; SameSite=Lax'; } catch (_) {}
+        };
+        const readCacheId = async () => {
+          try {
+            if (!('caches' in window)) return null;
+            const cache = await caches.open('calc-lifetime-id');
+            const res = await cache.match('/__sinner_lifetime_id__');
+            if (!res) return null;
+            const t = (await res.text()).trim();
+            return VALID.test(t) ? t : null;
+          } catch (_) { return null; }
+        };
+        const writeCacheId = async (c) => {
+          try {
+            if (!('caches' in window)) return;
+            const cache = await caches.open('calc-lifetime-id');
+            await cache.put('/__sinner_lifetime_id__', new Response(c, { headers: { 'Content-Type': 'text/plain' } }));
+          } catch (_) {}
+        };
+        const persistAll = async (c) => {
+          try { localStorage.setItem('sinner_perm_code', c); } catch (_) {}
+          try { if (typeof idbPut === 'function') await idbPut('perm_my_code', c); } catch (_) {}
+          writeCookie(c);
+          await writeCacheId(c);
+        };
+
         try {
-          let saved = null;
-          try { saved = localStorage.getItem('sinner_perm_code'); } catch (_) {}
-          if (!saved && typeof idbGet === 'function') saved = await idbGet('perm_my_code');
-          if (saved && /^\d{3}-\d{3}$/.test(saved) && state.myCode !== saved) {
-            state.myCode = saved;
+          // Priority 1: Native Hardware ID (Android ANDROID_ID / iOS IDFV) — truly immutable across uninstall/reinstall
+          let fixed = getHardwareBoundCode();
+          // Priority 2: Existing persisted code across all 4 browser layers (never regenerate once assigned)
+          if (!fixed || !VALID.test(fixed)) {
+            let ls = null;
+            try { ls = localStorage.getItem('sinner_perm_code'); } catch (_) {}
+            const idb = (typeof idbGet === 'function') ? await idbGet('perm_my_code').catch(() => null) : null;
+            const cApi = await readCacheId();
+            const ck = readCookie();
+            fixed = [ls, idb, cApi, ck, state.myCode].find(x => x && VALID.test(x)) || generateFallbackCode();
+          }
+          if (state.myCode !== fixed) {
+            state.myCode = fixed;
             saveState(false);
             if (typeof renderHub === 'function') renderHub();
-          } else if (state.myCode && /^\d{3}-\d{3}$/.test(state.myCode)) {
-            try { localStorage.setItem('sinner_perm_code', state.myCode); } catch (_) {}
-            try { if (typeof idbPut === 'function') await idbPut('perm_my_code', state.myCode); } catch (_) {}
           }
+          await persistAll(fixed);
         } catch (_) {}
       })();
       document.getElementById('save-global-profile-btn').addEventListener('click', () => {
