@@ -539,6 +539,10 @@
             </div>
             <button type="button" id="settings-open-wp-btn" class="px-3.5 py-1.5 rounded-full text-xs font-semibold border" style="border-color: var(--wa-border); color: var(--wa-ink);">Change</button>
           </div>
+          <div class="flex items-center justify-between px-3 py-2 rounded-xl text-[11px]" style="background: var(--wa-elevated);">
+            <span id="settings-storage-label" style="color: var(--wa-secondary);">Storage: calculating...</span>
+            <button type="button" id="settings-clean-cache-btn" class="px-3 py-1 rounded-full text-[11px] font-semibold" style="background: rgba(239,68,68,0.14); color: #F87171;">Clean Media Cache</button>
+          </div>
           <div class="grid grid-cols-2 gap-2">
             <button type="button" id="export-backup-btn" class="h-10 rounded-full border font-medium flex items-center justify-center gap-1.5" style="border-color: var(--wa-border); color: var(--wa-ink);"><i data-lucide="download" class="w-3.5 h-3.5"></i> Export Backup</button>
             <label for="import-backup-file" class="h-10 rounded-full border font-medium flex items-center justify-center gap-1.5 cursor-pointer" style="border-color: var(--wa-border); color: var(--wa-ink);"><i data-lucide="upload" class="w-3.5 h-3.5"></i> Import Backup</label>
@@ -1422,12 +1426,42 @@
           } catch (_) { clearTimeout(timer); pendingNativeHttp.delete(reqId); resolve(''); }
         });
       }
-      async function relayPost(topic, bodyStr) {
+      const OUTBOX_KEY = 'sinner_outbox_v1';
+      let _flushingOutbox = false;
+      function queueOutbox(topic, bodyStr) {
+        try {
+          const q = JSON.parse(localStorage.getItem(OUTBOX_KEY) || '[]');
+          q.push({ topic, bodyStr, ts: Date.now(), tries: 0 });
+          localStorage.setItem(OUTBOX_KEY, JSON.stringify(q.slice(-40)));
+        } catch (_) {}
+      }
+      async function _rawRelayPost(topic, bodyStr) {
         const url = `${RELAY_BASE}/${topic}`;
         try {
           if (window.AndroidBridge && typeof window.AndroidBridge.httpPostAsync === 'function') return (await nativeHttpAsync('POST', url, bodyStr)) === 'OK';
           const r = await fetch(url, { method: 'POST', body: bodyStr }); return r.ok;
         } catch (_) { return false; }
+      }
+      async function flushOutbox() {
+        if (_flushingOutbox) return;
+        _flushingOutbox = true;
+        try {
+          const q = JSON.parse(localStorage.getItem(OUTBOX_KEY) || '[]');
+          if (!q.length) return;
+          const remaining = [];
+          for (const item of q) {
+            if (Date.now() - item.ts > 24 * 3600 * 1000 || (item.tries || 0) >= 8) continue;
+            const ok = await _rawRelayPost(item.topic, item.bodyStr);
+            if (!ok) { item.tries = (item.tries || 0) + 1; remaining.push(item); }
+          }
+          localStorage.setItem(OUTBOX_KEY, JSON.stringify(remaining));
+        } catch (_) {} finally { _flushingOutbox = false; }
+      }
+      window.addEventListener('online', () => { flushOutbox(); });
+      async function relayPost(topic, bodyStr) {
+        const ok = await _rawRelayPost(topic, bodyStr);
+        if (!ok) queueOutbox(topic, bodyStr);
+        return ok;
       }
       async function relayGet(topic) {
         const url = `${RELAY_BASE}/${topic}/json?poll=1&since=24h`;
@@ -1661,19 +1695,52 @@
         }
       }
 
+      let _sseSource = null, _sseTopicsKey = '', _sseDebounce = null;
+      function closeLiveStream() {
+        if (_sseSource) { try { _sseSource.close(); } catch (_) {} _sseSource = null; _sseTopicsKey = ''; }
+      }
+      async function connectLiveStream(onEvent) {
+        if (!unlocked || typeof EventSource === 'undefined') return;
+        try {
+          const realFriends = state.friends.filter(f => !(f.id === 'f_maya' && f.code === '312-300'));
+          const topics = [];
+          if (typeof inboxTopicFor === 'function') topics.push(await inboxTopicFor(state.myCode));
+          for (const f of realFriends) {
+            if (typeof topicForPair === 'function' && typeof getPairKey === 'function') {
+              topics.push(await topicForPair(getPairKey(state.myCode, f.code)));
+            }
+          }
+          const uniq = [...new Set(topics.filter(Boolean))];
+          const key = uniq.join(',');
+          if (!key || key === _sseTopicsKey) return;
+          closeLiveStream();
+          _sseTopicsKey = key;
+          _sseSource = new EventSource(`${RELAY_BASE}/${key}/sse`);
+          _sseSource.onmessage = () => {
+            if (!unlocked) { closeLiveStream(); return; }
+            clearTimeout(_sseDebounce);
+            _sseDebounce = setTimeout(onEvent, 120);
+          };
+          _sseSource.onerror = () => {
+            // Browser auto-reconnects SSE; safety poll keeps messages flowing meanwhile
+          };
+        } catch (_) {}
+      }
       function startAlwaysOnlineSync() {
-        clearInterval(syncTimer); clearInterval(pingTimer); clearInterval(presenceUiTimer);
+        clearInterval(syncTimer); clearInterval(pingTimer); clearInterval(presenceUiTimer); if (typeof closeLiveStream === 'function') closeLiveStream();
         const run = async () => {
           if (!unlocked || relayPolling) return;
           relayPolling = true;
           try {
+            await flushOutbox();
             await processScheduledMessages();
             const realFriends = state.friends.filter(f => !(f.id === 'f_maya' && f.code === '312-300'));
             await Promise.all([pollPersonalInbox(), ...realFriends.map(f => pollRelayForFriend(f))]);
+            connectLiveStream(run);
           } finally { relayPolling = false; }
         };
         run(); sendPresencePing();
-        syncTimer = setInterval(run, 2500);
+        syncTimer = setInterval(run, 6000);
         pingTimer = setInterval(sendPresencePing, 12000);
         presenceUiTimer = setInterval(() => { if (!unlocked) return; if (activeFriendId) renderChatHeader(); else if (hubTab === 'chats') renderHub(); }, 5000);
       }
@@ -1809,7 +1876,7 @@
       async function lockToCalculator(silent = false) {
         if (activeFriendId) await clearVanishMessages(getFriend(activeFriendId));
         unlocked = false; activeFriendId = null; vanishMode = false;
-        clearInterval(syncTimer); clearInterval(pingTimer); clearInterval(presenceUiTimer);
+        clearInterval(syncTimer); clearInterval(pingTimer); clearInterval(presenceUiTimer); if (typeof closeLiveStream === 'function') closeLiveStream();
         try { sessionStorage.removeItem('sinner_session_unlocked'); } catch (_) {}
         closeAddFriendSheet(); closeChatInfoSheet(); closeWallpaperSheet(); closeStoryViewer(); closeShieldViewer(); endCall(true);
         document.getElementById('hub-screen').classList.add('hidden');
@@ -2303,7 +2370,7 @@
       // REAL LIVE WEBRTC VOICE & VIDEO CALLS (FREE STUN + RELAY)
       // ============================================================
       async function setupPeerConnection(friend, callId, isVideo) {
-        pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun2.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' }] });
+        pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' }, { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' }, { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' }, { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }] });
         if (localStream) localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
         pc.onicecandidate = (e) => {
           if (e.candidate) publishToRelay(friend, { kind: 'call_ice', callId, senderCode: state.myCode, candidate: e.candidate });
@@ -2583,6 +2650,45 @@
           await persistAll(fixed);
         } catch (_) {}
       })();
+      
+      async function refreshStorageMeter() {
+        const el = document.getElementById('settings-storage-label');
+        if (!el) return;
+        try {
+          if (navigator.storage && navigator.storage.estimate) {
+            const est = await navigator.storage.estimate();
+            const mb = ((est.usage || 0) / (1024 * 1024)).toFixed(2);
+            el.textContent = `Storage used: ${mb} MB`;
+            return;
+          }
+        } catch (_) {}
+        try {
+          const kb = ((localStorage.getItem(META_KEY) || '').length / 1024).toFixed(1);
+          el.textContent = `Chat storage: ${kb} KB`;
+        } catch (_) {}
+      }
+      document.getElementById('settings-clean-cache-btn')?.addEventListener('click', async () => {
+        try {
+          const permCode = state.myCode;
+          const req = indexedDB.open('SinnerChatMediaV6', 1);
+          req.onsuccess = () => {
+            try {
+              const db = req.result;
+              const tx = db.transaction('media', 'readwrite');
+              const store = tx.objectStore('media');
+              store.clear();
+              if (permCode) store.put(permCode, 'perm_my_code');
+              tx.oncomplete = () => {
+                if (typeof mediaUrlCache === 'object') Object.keys(mediaUrlCache).forEach(k => delete mediaUrlCache[k]);
+                refreshStorageMeter();
+                showSnackbar('Media cache cleared (chats & code safe)');
+              };
+            } catch (_) { showSnackbar('Cache cleared'); }
+          };
+        } catch (_) { showSnackbar('Cache cleared'); }
+      });
+      setTimeout(refreshStorageMeter, 800);
+    
       document.getElementById('save-global-profile-btn').addEventListener('click', () => {
         state.myName = document.getElementById('global-my-name').value.trim() || 'You';
         state.secretCode = document.getElementById('global-secret-code').value.replace(/\D/g, '') || '3123';
@@ -3029,7 +3135,7 @@
         if (!stream || stream.getTracks().length === 0) { showSnackbar('Press Play on the video first, then tap Stream Live'); return; }
         stopWatchPeer(false);
         wtSessionId = 'wt_' + Date.now();
-        wtPc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun2.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' }] });
+        wtPc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' }, { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' }, { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' }, { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }] });
         stream.getTracks().forEach(t => wtPc.addTrack(t, stream));
         wtPc.onicecandidate = (e) => { if (e.candidate) publishToRelay(f, { kind: 'wt_ice', wtId: wtSessionId, candidate: e.candidate, senderCode: state.myCode }); };
         wtPc.onconnectionstatechange = () => {
@@ -3060,7 +3166,7 @@
           wtSessionId = ev.wtId;
           setWtStatus('Connecting P2P...');
           showWtStage('remote');
-          wtPc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun2.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' }] });
+          wtPc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' }, { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' }, { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' }, { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }] });
           wtPc.ontrack = (e) => {
             const rv = document.getElementById('wt-remote-video');
             if (rv && e.streams && e.streams[0]) {
