@@ -31,6 +31,7 @@
     input, textarea, select {
       font-size: 16px !important;
     }
+    #desktop-hint { display: none !important; }
     #calc-screen, #hub-screen, #chat-screen, #decoy-screen {
       min-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     }
@@ -239,16 +240,6 @@
 
   <!-- Android Phone Shell -->
   <div class="android-shell" id="app-shell">
-
-    <!-- Simulated Status Bar -->
-    <div id="android-clock-bar" class="shrink-0 h-8 px-5 flex items-center justify-between text-[11px] font-medium select-none" style="background: var(--wa-header); color: var(--wa-secondary);">
-      <span id="android-clock" class="tabular-nums">09:41</span>
-      <div class="flex items-center gap-2">
-        <i data-lucide="wifi" class="w-3.5 h-3.5"></i>
-        <i data-lucide="signal" class="w-3.5 h-3.5"></i>
-        <i data-lucide="battery-medium" class="w-4 h-4"></i>
-      </div>
-    </div>
 
     <!-- ========================================== -->
     <!-- SCREEN 1: STEALTH ANDROID CALCULATOR       -->
@@ -1115,7 +1106,7 @@
     <!-- Snackbar -->
     <div id="snackbar" class="pointer-events-none absolute bottom-20 left-4 right-4 z-50 px-4 py-3 rounded-xl text-xs font-medium opacity-0 transition-all duration-200 text-center" style="background: var(--wa-elevated); color: var(--wa-ink); box-shadow: 0 8px 24px rgba(0,0,0,0.4);"><span id="snackbar-text"></span></div>
 
-    <div id="android-gesture-bar" class="shrink-0 h-5 flex items-center justify-center" style="background: var(--wa-header);"><div class="w-28 h-1 rounded-full opacity-30" style="background: var(--wa-ink);"></div></div>
+    
   </div>
 
   <script>
