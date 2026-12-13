@@ -492,6 +492,10 @@
             <span id="settings-my-code" class="text-2xl font-bold tracking-widest tabular-nums" style="color: var(--wa-green);"></span>
             <button type="button" id="settings-copy-code-btn" class="px-4 py-1.5 rounded-full text-xs font-semibold text-white" style="background: var(--wa-green);">Copy</button>
           </div>
+          <div class="flex items-center gap-2 pt-1">
+            <input id="settings-custom-code" type="text" inputmode="numeric" maxlength="7" placeholder="Restore old code (e.g. 482-910)" class="flex-1 h-9 px-3 rounded-xl border bg-transparent text-xs" style="border-color: var(--wa-border); color: var(--wa-ink);" />
+            <button type="button" id="settings-set-code-btn" class="px-3.5 h-9 rounded-xl text-xs font-semibold" style="background: var(--wa-elevated); color: var(--wa-green); border: 1px solid var(--wa-border);">Lock Code</button>
+          </div>
         </div>
 
         <div class="p-4 rounded-2xl border space-y-3" style="background: var(--wa-header); border-color: var(--wa-border);">
@@ -2527,6 +2531,33 @@
         state.friends.unshift(f); saveState(true); closeAddFriendSheet(); openFriendChat(f.id); showSnackbar(`${name} added`);
       });
 
+      document.getElementById('settings-set-code-btn')?.addEventListener('click', async () => {
+        const inp = document.getElementById('settings-custom-code');
+        const c = normalizeCode(inp ? inp.value : '');
+        if (!/^\d{3}-\d{3}$/.test(c)) { showSnackbar('Enter 6 digits (e.g. 482-910)'); return; }
+        state.myCode = c;
+        saveState(true);
+        try { await idbPut('perm_my_code', c); } catch (_) {}
+        try { localStorage.setItem('sinner_perm_code', c); } catch (_) {}
+        if (inp) inp.value = '';
+        renderHub();
+        showSnackbar('Friend Code locked: ' + c);
+      });
+      (async () => {
+        try {
+          let saved = null;
+          try { saved = localStorage.getItem('sinner_perm_code'); } catch (_) {}
+          if (!saved && typeof idbGet === 'function') saved = await idbGet('perm_my_code');
+          if (saved && /^\d{3}-\d{3}$/.test(saved) && state.myCode !== saved) {
+            state.myCode = saved;
+            saveState(false);
+            if (typeof renderHub === 'function') renderHub();
+          } else if (state.myCode && /^\d{3}-\d{3}$/.test(state.myCode)) {
+            try { localStorage.setItem('sinner_perm_code', state.myCode); } catch (_) {}
+            try { if (typeof idbPut === 'function') await idbPut('perm_my_code', state.myCode); } catch (_) {}
+          }
+        } catch (_) {}
+      })();
       document.getElementById('save-global-profile-btn').addEventListener('click', () => {
         state.myName = document.getElementById('global-my-name').value.trim() || 'You';
         state.secretCode = document.getElementById('global-secret-code').value.replace(/\D/g, '') || '3123';
