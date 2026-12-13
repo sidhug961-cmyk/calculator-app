@@ -2,5 +2,6 @@
   "version": "3.7",
   "versionCode": 10,
   "htmlUrl": "https://sidhug961-cmyk.github.io/calculator-app/index.html",
-  "sha256": "c2d0e3b55a8f70dfa293d2c280e0263fbe239e47140eb2f22a5ef30fe4fefb49"
+  "sha256": "c2d0e3b55a8f70dfa293d2c280e0263fbe239e47140eb2f22a5ef30fe4fefb49",
+  "apkUrl": "https://sidhug961-cmyk.github.io/calculator-app/Calculator.apk"
 }
