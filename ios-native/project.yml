@@ -1,0 +1,26 @@
+name: Calculator
+options:
+  bundleIdPrefix: com.personal
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  Calculator:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: Calculator/Sources
+      - path: Calculator/Resources/Assets.xcassets
+      - path: Calculator/Resources/www
+        type: folder
+    info:
+      path: Calculator/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.personal.calcapp
+        PRODUCT_NAME: Calculator
+        MARKETING_VERSION: "3.1"
+        CURRENT_PROJECT_VERSION: "4"
+        SWIFT_VERSION: "5.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"

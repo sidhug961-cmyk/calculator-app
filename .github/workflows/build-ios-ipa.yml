@@ -1,0 +1,46 @@
+name: Build iOS Calculator IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        working-directory: ios-native
+        run: xcodegen generate
+
+      - name: Build Unsigned Release App
+        working-directory: ios-native
+        run: |
+          xcodebuild \
+            -project Calculator.xcodeproj \
+            -scheme Calculator \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            clean build
+
+      - name: Package Calculator.ipa
+        working-directory: ios-native
+        run: |
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/Calculator.app Payload/
+          zip -r Calculator_iOS_v3.1.ipa Payload
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Calculator_iOS_v3.1_IPA
+          path: ios-native/Calculator_iOS_v3.1.ipa
