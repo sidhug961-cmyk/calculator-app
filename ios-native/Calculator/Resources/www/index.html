@@ -634,12 +634,12 @@ Unlock Sinner Chat (3123=)
 <span class="w-10 h-10 rounded-full flex items-center justify-center text-white" style="background: #BF59CF;"><i data-lucide="image" class="w-4 h-4"></i></span>
 <span class="text-[10px]" style="color: var(--wa-secondary);">1× Photo</span>
 </label>
-<input id="pick-photo" type="file" accept="image/*" multiple class="hidden" />
+<input id="pick-photo" type="file" accept="image/*" multiple style="position:fixed;left:-9999px;width:1px;height:1px;opacity:0;" />
 <label for="pick-video" class="flex flex-col items-center gap-1 cursor-pointer">
 <span class="w-10 h-10 rounded-full flex items-center justify-center text-white" style="background: #5157AE;"><i data-lucide="film" class="w-4 h-4"></i></span>
 <span class="text-[10px]" style="color: var(--wa-secondary);">1× Video</span>
 </label>
-<input id="pick-video" type="file" accept="video/*" class="hidden" />
+<input id="pick-video" type="file" accept="video/*" style="position:fixed;left:-9999px;width:1px;height:1px;opacity:0;" />
 <button type="button" id="open-snap-btn" class="flex flex-col items-center gap-1">
 <span class="w-10 h-10 rounded-full flex items-center justify-center text-white" style="background: #F43F5E;"><i data-lucide="flame" class="w-4 h-4"></i></span>
 <span class="text-[10px]" style="color: var(--wa-secondary);">Snap</span>
@@ -1496,6 +1496,12 @@ const ok = await _rawRelayPost(topic, bodyStr);
 if (!ok) queueOutbox(topic, bodyStr);
 return ok;
 }
+async function relayGetUrl(url) {
+try {
+if (window.AndroidBridge && typeof window.AndroidBridge.httpGetAsync === 'function') return await nativeHttpAsync('GET', url);
+const r = await fetch(url); return r.ok ? await r.text() : '';
+} catch (_) { return ''; }
+}
 async function relayGet(topic) {
 const url = `${RELAY_BASE}/${topic}/json?poll=1&since=24h`;
 try {
@@ -1657,9 +1663,15 @@ if (!text.trim()) return;
 let changed = false, newSenderName = null;
 for (const line of text.trim().split('\n')) {
 let item; try { item = JSON.parse(line); } catch (_) { continue; }
-if (!item || item.event !== 'message' || !item.message) continue;
+if (!item || item.event !== 'message') continue;
 if (item.id && processedRelayIds.has(item.id)) continue;
-let encEv; try { encEv = JSON.parse(item.message); } catch (_) { continue; }
+let rawPayload = item.message || '';
+if (item.attachment && item.attachment.url) {
+const attText = await relayGetUrl(item.attachment.url);
+if (attText && attText.trim().startsWith('{')) rawPayload = attText;
+}
+if (!rawPayload) continue;
+let encEv; try { encEv = JSON.parse(rawPayload); } catch (_) { continue; }
 const ev = await decryptObj(encEv, inboxKey);
 if (item.id) processedRelayIds.add(item.id);
 if (!ev || !ev.senderCode) continue;
@@ -2251,7 +2263,7 @@ snapState: extra.snapState || null, enc: await encryptObj(payload, pKey)
 };
 decryptedCache[id] = payload; f.envelopes.push(env); bumpStreak(f);
 saveState(true); renderChatHeader(); renderChatMessages(true);
-const relayMedia = (mediaDataUrl && mediaDataUrl.length < 380000) ? mediaDataUrl : null;
+const relayMedia = (mediaDataUrl && mediaDataUrl.length < 12000000) ? mediaDataUrl : null;
 const ok = await publishToRelay(f, { kind: 'msg', id, senderCode: env.senderCode, createdAt: now, expiresAt, vanish: vanishMode, payload, mediaData: relayMedia });
 if (ok && env.status === 'sent') { env.status = 'delivered'; saveState(false); if (activeFriendId === f.id) renderChatMessages(false); }
 }
@@ -2478,8 +2490,10 @@ let w = img.width, h = img.height;
 if (w > maxDim || h > maxDim) { if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; } else { w = Math.round(w * maxDim / h); h = maxDim; } }
 const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(img, 0, 0, w, h); resolve(c.toDataURL('image/jpeg', quality));
 };
+img.onerror = () => resolve(ev.target.result);
 img.src = ev.target.result;
 };
+r.onerror = () => resolve('');
 r.readAsDataURL(file);
 });
 }
@@ -2802,9 +2816,18 @@ e.target.value = '';
 });
 document.getElementById('pick-video').addEventListener('change', (e) => {
 const file = e.target.files && e.target.files[0]; if (!file) return;
-if (file.size > MAX_VIDEO_BYTES) { showSnackbar('Keep videos under 25 MB'); e.target.value = ''; return; }
+if (file.size > 9 * 1024 * 1024) { showSnackbar('Keep videos under 9 MB for instant encrypted send'); e.target.value = ''; return; }
 document.getElementById('attach-tray').classList.add('hidden');
-const r = new FileReader(); r.onload = async (ev) => { const cap = composer.value.trim(); composer.value = ''; updateActionBtnIcon(); await sendEncryptedMessage({ type: 'video', text: cap, viewOnce: true }, ev.target.result); showSnackbar('1× Protected Video sent'); };
+showSnackbar('Encrypting & sending video...');
+const r = new FileReader();
+r.onload = async (ev) => {
+try {
+const cap = composer.value.trim(); composer.value = ''; updateActionBtnIcon();
+await sendEncryptedMessage({ type: 'video', text: cap, viewOnce: true }, ev.target.result);
+showSnackbar('1× Protected Video sent ✓');
+} catch (_) { showSnackbar('Video send failed — try smaller clip'); }
+};
+r.onerror = () => showSnackbar('Could not read video file');
 r.readAsDataURL(file); e.target.value = '';
 });
 document.getElementById('shield-close-btn').addEventListener('click', closeShieldViewer);

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'calc-ios-v3.8';
+const CACHE_NAME = 'calc-ios-v3.9';
 const ASSETS = ['./', './index.html', './manifest.json', './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
