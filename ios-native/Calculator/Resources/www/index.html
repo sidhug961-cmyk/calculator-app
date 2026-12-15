@@ -630,15 +630,15 @@ Unlock Sinner Chat (3123=)
 </div>
 <!-- 10-Feature Attachment Drawer -->
 <div id="attach-tray" class="hidden mb-2 mx-1 p-3 rounded-2xl border grid grid-cols-5 gap-y-3 gap-x-1 text-center" style="background: var(--wa-header); border-color: var(--wa-border);">
-<label for="pick-photo" class="flex flex-col items-center gap-1 cursor-pointer">
+<button type="button" id="btn-trigger-photo" onclick="document.getElementById('pick-photo').click()" class="flex flex-col items-center gap-1 cursor-pointer">
 <span class="w-10 h-10 rounded-full flex items-center justify-center text-white" style="background: #BF59CF;"><i data-lucide="image" class="w-4 h-4"></i></span>
 <span class="text-[10px]" style="color: var(--wa-secondary);">1× Photo</span>
-</label>
+</button>
 <input id="pick-photo" type="file" accept="image/*" multiple style="position:fixed;left:-9999px;width:1px;height:1px;opacity:0;" />
-<label for="pick-video" class="flex flex-col items-center gap-1 cursor-pointer">
+<button type="button" id="btn-trigger-video" onclick="document.getElementById('pick-video').click()" class="flex flex-col items-center gap-1 cursor-pointer">
 <span class="w-10 h-10 rounded-full flex items-center justify-center text-white" style="background: #5157AE;"><i data-lucide="film" class="w-4 h-4"></i></span>
 <span class="text-[10px]" style="color: var(--wa-secondary);">1× Video</span>
-</label>
+</button>
 <input id="pick-video" type="file" accept="video/*" style="position:fixed;left:-9999px;width:1px;height:1px;opacity:0;" />
 <button type="button" id="open-snap-btn" class="flex flex-col items-center gap-1">
 <span class="w-10 h-10 rounded-full flex items-center justify-center text-white" style="background: #F43F5E;"><i data-lucide="flame" class="w-4 h-4"></i></span>
@@ -1695,9 +1695,15 @@ if (!text.trim()) return;
 let changed = false;
 for (const line of text.trim().split('\n')) {
 let item; try { item = JSON.parse(line); } catch (_) { continue; }
-if (!item || item.event !== 'message' || !item.message) continue;
+if (!item || item.event !== 'message') continue;
 if (item.id && processedRelayIds.has(item.id)) continue;
-let encEv; try { encEv = JSON.parse(item.message); } catch (_) { continue; }
+let rawPayload = item.message || '';
+if (item.attachment && item.attachment.url) {
+const attText = await relayGetUrl(item.attachment.url);
+if (attText && attText.trim().startsWith('{')) rawPayload = attText;
+}
+if (!rawPayload) continue;
+let encEv; try { encEv = JSON.parse(rawPayload); } catch (_) { continue; }
 const ev = await decryptObj(encEv, pKey);
 if (item.id) processedRelayIds.add(item.id);
 if (await ingestIncomingEvent(friend, ev, pKey)) changed = true;
@@ -2287,7 +2293,7 @@ return cocoModel;
 return cocoModelPromise;
 }
 async function openShieldViewer(env, plain) {
-const src = env.mediaId ? mediaUrlCache[env.mediaId] : null;
+let src = env.mediaId ? mediaUrlCache[env.mediaId] : (plain && plain.media ? plain.media : null); if (!src && env.mediaId && typeof idbGet === 'function') { try { src = await idbGet(env.mediaId); if (src) mediaUrlCache[env.mediaId] = src; } catch (_) {} }
 if (!src) { showSnackbar('Media expired'); return; }
 shieldEnv = env; shieldAlertSent = false;
 const viewer = document.getElementById('shield-viewer');
